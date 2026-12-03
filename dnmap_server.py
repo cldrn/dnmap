@@ -257,8 +257,9 @@ class ServerContextFactory:
 		try:
 			ctx.use_certificate_file(pemfile)
 			ctx.use_privatekey_file(pemfile)
-		except:
+		except Exception as inst:
 			print 'You need to have a server.pem file for the server to work. If it is not in your same directory, just point to it with -P parameter'
+			print 'Error loading {0}: {1}'.format(pemfile, inst)
 		return ctx
 
 
@@ -561,6 +562,16 @@ class NmapServerProtocol(Protocol):
 		peerHost = self.transport.getPeer().host
 		peerPort = str(self.transport.getPeer().port)
 		client_id = peerHost+':'+peerPort
+
+		if client_id not in clients:
+			# The client went away before sending its 'Starts the Client ID' line,
+			# for example because the TLS handshake failed.
+			msgline = 'Connection lost for {0} before the client registered. Reason:{1}'.format(client_id, reason.getErrorMessage())
+			log.msg(msgline, logLevel=logging.INFO)
+			if verbose_level > 1:
+				print '+ ' + msgline
+			return
+
 		alias = clients[client_id]['Alias']
 
 		if verbose_level > 1:
